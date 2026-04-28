@@ -1,0 +1,51 @@
+Content Broadcasting System - Architecture Notes
+================================================
+
+1. Authentication & RBAC Flow:
+- Uses JWT (JSON Web Token) for stateless authentication.
+- Password hashing is handled via bcryptjs with a salt factor of 10.
+- RBAC is implemented via a middleware `restrictTo` which checks the 'role' field in the JWT payload.
+- Separate roles: 'teacher' for content management and 'principal' for approval/rejection.
+
+2. Subject-based System Design:
+- Content is tagged with a 'subject' (e.g., Maths, Science).
+- ContentSlots group items by subject and teacher, allowing for future expansion where subjects might have specific global settings.
+
+3. Upload Handling Approach:
+- Local storage using Multer.
+- Validation: Enforces file type (JPG, PNG, GIF) and size limit (10MB).
+- Files are served statically via Express.
+
+4. Approval Workflow Design:
+- Lifecycle: uploaded -> pending -> approved / rejected.
+- Principal can view all 'pending' items and update status.
+- Rejection reason is mandatory for 'rejected' status.
+- Only 'approved' items are considered for the Live API.
+
+5. Scheduling & Rotation Logic:
+- Content has `start_time` and `end_time` (Teacher-defined window).
+- Rotation is dynamic based on `duration` (in minutes).
+- Calculation: 
+  a. Filter active items for the current time.
+  b. Sum their total durations.
+  c. Calculate current offset: `Math.floor(Date.now() / 60000) % totalDuration`.
+  d. Loop through items to find which one falls into the current offset window.
+- This ensures that if 3 items have 5m duration each, they cycle every 15 minutes.
+
+6. Database Design Decisions:
+- PostgreSQL chosen for robust relational handling.
+- Tables: Users, Content, ContentSlots, ContentSchedule.
+- Relationships: 1-to-Many (User to Content), 1-to-1 (Content to Schedule).
+
+7. Scalability & Future Improvements:
+- Redis Caching: The /live endpoint is a perfect candidate for caching with short TTLs (e.g., 1 min) to reduce DB load.
+- S3 Storage: Easy migration from local to cloud storage by changing the Multer engine.
+- Pagination: Implemented for teacher/principal content lists.
+
+8. Folder Structure:
+- src/controllers: Business logic.
+- src/routes: API endpoints.
+- src/models: Sequelize schema and associations.
+- src/middlewares: Auth and validation.
+- src/utils: DB config and upload helpers.
+- uploads/: Local storage for media.
